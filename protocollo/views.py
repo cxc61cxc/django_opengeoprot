@@ -2440,7 +2440,9 @@ def SearchStato(request):
 @login_required
 def SearchTipoPratica(request, id):
     # Query ottimizzata con select_related e prefetch_related
-    pratiche_queryset = get_practice_queryset(request.user).filter(tipo_pratica_id=id).order_by('-data_prot_gen', '-prot_gen')
+    pratiche_queryset = get_practice_queryset(request.user).filter(
+        tipo_pratica_id=id
+    ).filter(build_protocollo_filter_q(request.GET)).order_by('-data_prot_gen', '-prot_gen')
         
     totale_p = pratiche_queryset.count()
     paginator = Paginator(pratiche_queryset, 10)
@@ -5609,16 +5611,21 @@ def mappa_tipo_pratica(request, tipo_id):
     piano_id = request.GET.get('piano')
 
     # Permetti a tutti gli utenti di vedere anche le pratiche di altri settori su questa mappa
-    qs = get_practice_queryset().filter(tipo_pratica=tipo)
+    qs = get_practice_queryset().filter(tipo_pratica=tipo).filter(
+        build_protocollo_filter_q(request.GET)
+    )
 
     # Se è selezionato un piano, filtriamo le informative (CDU) collegate non chiuse
     if piano_id:
         qs = qs.filter(pratiche_cdu__piano_id=piano_id).exclude(pratiche_cdu__stato_pratica='c')
 
-    # Filtra pratiche del tipo richiesto che hanno almeno una posizione o una geometria areale
+    # Filtra pratiche del tipo richiesto che hanno almeno una posizione,
+    # una geometria areale sulla pratica o geometria tramite le particelle collegate
     pratiche = qs.filter(
-        Q(posizione__isnull=False) | Q(mpoly_pratica__isnull=False)
-    )
+        Q(posizione__isnull=False) |
+        Q(mpoly_pratica__isnull=False) |
+        Q(particella_pratica__mpoly__isnull=False)
+    ).distinct()
 
     piani = Piano.objects.all().order_by('name')
 
@@ -5686,7 +5693,7 @@ def dashboard_riepilogo(request):
     if not is_manager_or_admin(request.user):
         messages.error(request, "Accesso limitato ai responsabili.")
         return redirect('home:index')
-
+    # ---- Dashboard riepilogo (grafici, andamento, mappa, elenco) ----
     status_map = {
         'a': {'label': 'Attiva', 'class': 'badge-primary'},
         'i': {'label': 'In corso', 'class': 'badge-info'},
@@ -5707,13 +5714,8 @@ def dashboard_riepilogo(request):
     # Estrazione dati aggregati per tipo e stato
     base_qs = get_practice_queryset(request.user)
 
-    anno = request.GET.get('anno')
-    if anno and anno != '*' and anno != '':
-        try:
-            anno_int = int(anno)
-            base_qs = base_qs.filter(data_prot_gen__year=anno_int)
-        except (ValueError, TypeError):
-            pass
+    # Applica gli stessi filtri della maschera di ricerca unificata (ricerca_pratica)
+    base_qs = base_qs.filter(build_protocollo_filter_q(request.GET)).distinct()
 
     anni_disponibili = sorted(
         get_practice_queryset(request.user).dates('data_prot_gen', 'year', order='DESC'),
@@ -5725,7 +5727,6 @@ def dashboard_riepilogo(request):
     ).order_by(Lower('tipo_pratica__name'))
 
     summary = {}
-    # Primo passaggio per i totali
     for entry in raw_stats:
         tp_id = entry['tipo_pratica__id']
         tp_name = entry['tipo_pratica__name'] or "Altro/Non definito"
@@ -5733,14 +5734,13 @@ def dashboard_riepilogo(request):
             summary[tp_name] = {'stats': [], 'total': 0, 'id': tp_id}
         summary[tp_name]['total'] += entry['count']
 
-    # Secondo passaggio per dettagli e percentuali
     for entry in raw_stats:
         tp_name = entry['tipo_pratica__name'] or "Altro/Non definito"
         st_code = entry['stato']
         st_info = status_map.get(st_code, {'label': st_code, 'class': 'badge-light'})
-        
+
         percent = (entry['count'] / summary[tp_name]['total'] * 100)
-        
+
         summary[tp_name]['stats'].append({
             'label': st_info['label'],
             'class': st_info['class'],
@@ -5749,7 +5749,6 @@ def dashboard_riepilogo(request):
             'percent': round(percent, 1)
         })
 
-    # Ordina gli stati interni per ogni tipo di pratica dalla percentuale più alta alla più bassa
     for tp_name in summary:
         summary[tp_name]['stats'].sort(key=lambda x: x['percent'], reverse=True)
 
@@ -5763,14 +5762,16 @@ def dashboard_riepilogo(request):
             seen_ids.add(tp_id)
             tipi_pratica.append({'id': tp_id, 'name': tp_name})
 
+    selected_anno = (request.GET.get('anno') or '')
+
     return render(request, 'protocollo/dashboard_riepilogo.html', {
         'summary': sorted_summary,
         'tipi_pratica': tipi_pratica,
         'anni_disponibili': anni_disponibili,
-        'selected_anno': anno or '',
+        'selected_anno': selected_anno,
         'tp': TipoPratica.objects.all().order_by(Lower('name')),
+        'dashboard_query': request.GET.urlencode(),
     })
-
 @login_required
 @user_passes_test_403(lambda u: u.groups.filter(name__in=['editor_settore_6', 'cartografia', 'manager_group']).exists() or u.is_staff)
 def spatial_query_info(request):
@@ -6286,6 +6287,9 @@ def pratiche_chart_view(request, tipo_pratica_id=None):
         count=Count('id')
     ).order_by('tipo_pratica__name', 'anno')
     
+    # Applica gli stessi filtri della maschera di ricerca unificata
+    queryset = queryset.filter(build_protocollo_filter_q(request.GET))
+
     # Filtra per tipo_pratica se specificato
     if tipo_pratica_id:
         queryset = queryset.filter(tipo_pratica_id=tipo_pratica_id)

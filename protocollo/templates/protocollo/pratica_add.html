@@ -129,6 +129,11 @@
 
         <script>
             $("#id_street").select2({
+                language: {
+                    inputTooShort: function () {
+                        return "Inserisci almeno 2 caratteri";
+                    }
+                },
                 ajax: {
                     url: "{% url 'protocollo:street_autocomplete' %}",
                     dataType: 'json',

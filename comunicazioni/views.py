@@ -2348,7 +2348,7 @@ def Cartellina(request, pk):
                 print('conv_euro')
 
         else:
-              print('why?....pecchè?....')
+              print('why?....pecchè?....nessuna convenzione')
 
 
         # Prepare document for download

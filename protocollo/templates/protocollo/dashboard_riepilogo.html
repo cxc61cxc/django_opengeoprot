@@ -92,31 +92,31 @@
 
                 <div class="row">
                     <div class="col-4">
-                        <a href="{% url 'protocollo:search_pratica_tipo_url' data.id %}"
+                        <a href="{% url 'protocollo:search_pratica_tipo_url' data.id %}{% if dashboard_query %}?{{ dashboard_query }}{% endif %}"
                            class="btn btn-link btn-sm text-left p-0"
                            style="font-size: 0.9rem;">
-                            {% if data.id %}
-                            Elenco
-                            {% else %}
-                            <span class="text-muted small">Nessun dettaglio</span>
-                            {% endif %}
-                        </a>
+                             {% if data.id %}
+                             Elenco
+                             {% else %}
+                             <span class="text-muted small">Nessun dettaglio</span>
+                             {% endif %}
+                         </a>
                     </div>
                     <div class="col-4">
                         <a title="Vedi distribuzione geografica"
-                           href="{% url 'protocollo:pratiche_chart_by_tipo' tipo_pratica_id=data.id %}"
+                           href="{% url 'protocollo:pratiche_chart_by_tipo' tipo_pratica_id=data.id %}{% if dashboard_query %}?{{ dashboard_query }}{% endif %}"
                            class="btn btn-link btn-sm text-center p-0"
                            style="font-size: 0.8rem;">
-                            Andamento
-                        </a>
+                             Andamento
+                         </a>
                     </div>
                     <div class="col-4">
                         <a title="Vedi distribuzione geografica"
-                           href="{% url 'protocollo:mappa_tipo_pratica_url' data.id %}"
+                           href="{% url 'protocollo:mappa_tipo_pratica_url' data.id %}{% if dashboard_query %}?{{ dashboard_query }}{% endif %}"
                            class="btn btn-link btn-sm text-right p-0"
                            style="font-size: 0.8rem;">
-                            Mappa
-                        </a>
+                             Mappa
+                         </a>
                     </div>
                 </div>
 

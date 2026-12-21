@@ -12,6 +12,7 @@ configurando database, settori e struttura dell'ente.
 Ringraziamenti:
 Marco Braida : Comune di Arenzano
 Flavio Lodoli : Comune di Carrara
+
 ---
 
 ## Funzionalità

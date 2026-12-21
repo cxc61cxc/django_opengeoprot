@@ -8,7 +8,9 @@ moduli specializzati, con visualizzazione cartografica (PostGIS + Leaflet).
 
 Pensata per il **Comune di Carrara**, ma replicabile su qualsiasi ente
 configurando database, settori e struttura dell'ente.
-
+Ringraziamenti:
+Marco Braida : Comune di Arenzano
+Flavio Lodoli : Comune di Cararra
 ---
 
 ## Funzionalità

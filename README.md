@@ -10,8 +10,8 @@ Pensata per il **Comune di Carrara**, ma replicabile su qualsiasi ente
 configurando database, settori e struttura dell'ente.
 
 Ringraziamenti:
-Marco Braida : Comune di Arenzano
-Flavio Lodoli : Comune di Carrara
+Marco Braida : Comune di Arenzano https://github.com/marcobra
+Flavio Lodoli : Comune di Carrara https://github.com/flaviol
 
 ---
 

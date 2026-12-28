@@ -425,6 +425,21 @@ def AddDestinazioniView(request, id):
                 dest.save()
                 print('salvata destinazione id',dest.destinazione_id)
 
+                # verifica presenza di precedenti istruitorie sulla stessa particella (foglio e mappale)
+                cataprat_obj = Cataprat.objects.get(id=id)
+                particella = getattr(cataprat_obj, 'particella', None)
+                if particella is not None:
+                    prev_qs = Istruttoria.objects.filter(
+                        cataprat__particella__foglio=particella.foglio,
+                        cataprat__particella__mappale=particella.mappale,
+                    ).exclude(cataprat_id=id)
+                else:
+                    prev_qs = Istruttoria.objects.none()
+                if prev_qs.exists():
+                    pass
+
+
+
 
 
         return redirect('prg:istruttoria_detail_url' ,id)
@@ -524,6 +539,15 @@ def DeleteIstruttoriaView(request, id):
 @login_required
 
 def IstruttoriaDetailView(request,id):
+    if request.method == 'POST':
+        selected = request.POST.getlist('precedenti')
+        for pid in selected:
+            try:
+                prev = Istruttoria.objects.get(id=pid)
+                Istruttoria.objects.get_or_create(cataprat_id=id, destinazione=prev.destinazione, defaults={'parte': prev.parte})
+            except Istruttoria.DoesNotExist:
+                pass
+        return redirect('prg:istruttoria_detail_url', id)
     pk = Cataprat.objects.get(id=id).pratica_id
     cdu = get_object_or_404(Cerdesurb, pratica_id=pk)
     print('id',id)
@@ -563,6 +587,27 @@ def IstruttoriaDetailView(request,id):
     # lista le particelle del CDU
     mappale = Cataprat.objects.get(id=id)
     particella = Particella.objects.get(id=mappale.particella_id)
+    # precedenti istruitorie sulla stessa particella (foglio e mappale) in altre pratiche
+    precedenti_istruttoria = Istruttoria.objects.filter(
+        cataprat__particella__foglio=particella.foglio,
+        cataprat__particella__mappale=particella.mappale,
+    ).exclude(cataprat_id=id).select_related('cataprat', 'destinazione', 'destinazione__piano')
+    # raggruppa per piano
+    current_dest_ids = set(Istruttoria.objects.filter(cataprat_id=id).values_list('destinazione_id', flat=True))
+    precedenti_istruttoria = [p for p in precedenti_istruttoria if p.destinazione_id not in current_dest_ids]
+    seen = set()
+    uniq = []
+    for p in precedenti_istruttoria:
+        key = (p.destinazione.description, p.parte)
+        if key in seen:
+            continue
+        seen.add(key)
+        uniq.append(p)
+    precedenti_istruttoria = uniq
+    precedenti_by_piano = {}
+    for p in precedenti_istruttoria:
+        piano_name = p.destinazione.piano.name if p.destinazione.piano else 'Altro'
+        precedenti_by_piano.setdefault(piano_name, []).append(p)
     richiedente=[]
     anaprat = Anaprat.objects.filter(pratica_id=pk)[:1]
     for s in anaprat:
@@ -630,6 +675,8 @@ def IstruttoriaDetailView(request,id):
         context = {
             'piano':piano,
             'istruttoria':istruttoria,
+            'precedenti_istruttoria':precedenti_istruttoria,
+            'precedenti_by_piano':precedenti_by_piano,
             'cdu':cdu,
             'cognome':sogg.cognome,
             'nome':sogg.nome,

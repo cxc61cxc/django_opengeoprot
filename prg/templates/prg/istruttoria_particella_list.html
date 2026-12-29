@@ -186,11 +186,11 @@
         <div class="col-sm-4">
             <div class="card">
                 <div class="card-body">
-                    <h6 class="card-title">Precedenti istruitorie (foglio/mappale)</h6>
+                    <h6 class="card-title">Precedenti istruttorie particella</h6>
                     <form method="post" action="">{% csrf_token %}
                     {% for piano, items in precedenti_by_piano.items %}
                         <div class="mb-2">
-                            <label><input type="checkbox" class="precedenti-section" data-section="{{ piano }}"> {{ piano }}</label>
+                            <label><input type="checkbox" class="precedenti-section" data-section="{{ piano }}"> <span style="font-weight: bold; ">{{ piano }}</span></label>
                             <ul class="list-unstyled ml-3">
                             {% for p in items %}
                                 <li><label><input type="checkbox" name="precedenti" value="{{ p.id }}" class="precedenti-item" data-section="{{ piano }}"> {{ p.destinazione.description }} {% if p.parte %}(in parte){% else %}(intera){% endif %}</label></li>

@@ -2146,7 +2146,10 @@ def Cartellina(request, pk):
 
 
 
-                p.add_run(' - ' + str(a.cdu_number)+ ' del ' + "%s" % a.cdu_date.strftime('%d/%m/%Y'),style='Titolo').underline=True
+                if a.cdu_number:
+                    p.add_run(' - ' + str(a.cdu_number)+ ' del ' + "%s" % a.cdu_date.strftime('%d/%m/%Y'),style='Titolo').underline=True
+                else:
+                    p.add_run(' - CDU da assegnare alla stampa',style='Titolo').underline=True
 
         p2 = document.add_paragraph()
         p2.alignment = WD_ALIGN_PARAGRAPH.LEFT

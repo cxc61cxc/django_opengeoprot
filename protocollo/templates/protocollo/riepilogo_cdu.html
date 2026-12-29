@@ -59,10 +59,10 @@
             <tr>
               <td class="text-center">{{ forloop.counter }}</td>
               <td>
-                {% if riga.cdu %}
+                {% if riga.cdu and riga.cdu.cdu_number %}
                   <b>{{ riga.cdu.cdu_number }}</b>
                 {% else %}
-                  <span class="text-muted">-</span>
+                  <span class="text-muted">da assegnare</span>
                 {% endif %}
               </td>
               <td>

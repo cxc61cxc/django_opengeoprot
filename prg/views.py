@@ -4,6 +4,8 @@ from django.shortcuts import (get_object_or_404,
                               HttpResponseRedirect,
                               redirect)
 from django.db.models import Q, Count
+from django.db import transaction, IntegrityError
+from django.contrib import messages
 # import simplejson
 from django.http import HttpResponse, Http404
 from operator import itemgetter
@@ -164,72 +166,41 @@ def cerdesurb_add_view(request, pk):
     submitted = False
     # pk = request.session.get('pk')
     form = CduForm(request.POST)
-   
+
     pratica=Pratica.objects.get(id=pk)
     tipo_pratica_id = pratica.tipo_pratica_id
-    # provo a impostare il numero di CDU
-    # cerco i cdu per l'anno in corso
+    #   LA NUMERAZIONE E' POSPOSTA AL MOMENTO DELLA STAMPA
+    #   il record viene creato senza numero: il numero viene assegnato
+    #   in CreateDoc (vedi assegna_numero_cdu)
     today = datetime.date.today()
-    year = today.year
-    # se è un cdu
-    # conto i cdu presenti nell'anno
-    if tipo_pratica_id == 7:
-        queryset = Cerdesurb.objects.filter(Q(cdu_date__year=year) & Q(uso__in=['Atto','Successione', 'Altro']))
-        numero = queryset.aggregate(Max('cdu_number'))['cdu_number__max']
-        print('max_cdu_number', numero)
-        # Se vuoi il count, puoi farlo separatamente
-        count = queryset.count()
-    else:
-        numero = int(pratica.prot_gen)
-    # if tipo_pratica_id == 7:
-    #     numero = Cerdesurb.objects.filter(Q(cdu_date__year=year) & Q(uso__in=['Atto','Successione', 'Altro'])).count()
-    #     print('max_cdu_number',numero.aggregate(Max('cdu_number'))['cdu_number__max'])
-    # else:
-    #     numero = int(pratica.prot_gen)
-    print('numero',numero)
-    #   propone il
-    print('anno',year)
-    # numero = Cerdesurb.objects.filter(cdu_date__icontains=year).count()
-    if numero  :
-        nuovo_cdu = numero+1
-    else:
-        nuovo_cdu = 1
-    print ('prossimo cdu',nuovo_cdu) # stampa il numeroo dei cdu nell'anno
-
-    # ora il numero di cdu proposto dovrebbe risultare 1 per il primo cdu dell'anno e proporre il nuovo numero se già presenti altri (nuovo_cdu)
 
     print('aggiunge cdu a pratica id',pk)
-    # pratica = Cerdesurb.objects.filter(pratica = pk)
-    # pratica= Pratica.objects.get(id=pk)
     tipo=pratica.tipo_pratica
-    num_cdu=nuovo_cdu
     print ('tipo',tipo,'tipo_pratica',pratica.tipo_pratica)
     # if str(tipo)=='cdu': # esegue se la pratica è id=3 name = cdu    
     if request.method == "POST":
-
-            print(num_cdu,'zero cdu',tipo)
-                  
 
             if form.is_valid():
                     obj=form.save(commit=False)
                     obj.pratica_id = pk
                     if tipo_pratica_id != 7:
                         obj.uso = 'Informativa'
-                        
+                    #   numerazione posposta: assegnata alla stampa
+                    obj.cdu_number = None
+
                     obj.save()
                     cdu_id = obj.id
                     log_action(request, 'CREATO', f'Cerdesurb {cdu_id}', {'pratica': pk})
                     return redirect('prg:cerdesurb_detail_url' ,cdu_id)
     else:
             form = CduForm()
-           
+
             if 'submitted' in request.GET:
                 submitted = True
                 print('id',id)
             context = { 'form':form,
                         'pratica':pratica,
-                        'submitted':submitted, 
-                        'cdu_proposto':nuovo_cdu,
+                        'submitted':submitted,
                         'today':today,}
             return render(request,'prg/cerdesurb_add_view.html',context)
     # else :
@@ -308,7 +279,10 @@ def CduDetailView(request, id):
             'cdu': cdu,
             'particelle':particelle,
             'richiedente':richiedente,
-            'marche': marche}
+            'marche': marche,
+            #   avviso marca da bollo: necessaria ma non ancora inserita
+            'bollo_necessario': cdu.bollo_necessario,
+            'bollo_mancante': cdu.bollo_mancante}
 
 
     return render(request, 'prg/cerdesurb_detail_view.html', context)
@@ -614,6 +588,8 @@ def IstruttoriaDetailView(request,id):
         piano_name = p.destinazione.piano.name if p.destinazione.piano else 'Altro'
         precedenti_by_piano.setdefault(piano_name, []).append(p)
     richiedente=[]
+    cognome = ''
+    nome = ''
     anaprat = Anaprat.objects.filter(pratica_id=pk)[:1]
     for s in anaprat:
         soggetti={}
@@ -623,72 +599,78 @@ def IstruttoriaDetailView(request,id):
         soggetti['nome']=sogg.nome
 
         richiedente.append(soggetti)
+        cognome = sogg.cognome
+        nome = sogg.nome
         print (sogg.cognome)
-        
-        print(data_ref)
-        piano = Piano.objects.filter(Q(data_in__lt=data_ref) & ( Q(data_out__gt=data_ref) | Q(data_out__isnull=True)) ).order_by('ordine') # NON TOCCARE, funziona
-        # piano = piano.filter(Q(data_out__isnull=False))
-        print (piano)
 
-        # elenca le altre particelle del cdu ( includendo quella corrente ) per poter accedere velocemente
-        # senza ripassare dal dettaglio del cdu
-        other_part=[]
-        altre_particelle = Cataprat.objects.filter(pratica_id=cdu.pratica_id)
-        for other in altre_particelle:
-            ap={}
-            partic = Particella.objects.get(id=other.particella_id)
-            ap['id_particella']=partic.id
-            ap['id_cataprat']= other.id
-            ap['foglio']=partic.foglio
-            ap['mappale']=partic.mappale
-            ap['is_current']= (other.id == id)
+    #   ATTENZIONE: da qui in poi il contesto va costruito SEMPRE, anche
+    #   quando la pratica non ha ancora soggetti (anaprat vuoto): tutto il
+    #   blocco stava dentro il 'for' e con anaprat vuoto 'context' restava
+    #   non definito (UnboundLocalError)
+    print(data_ref)
+    piano = Piano.objects.filter(Q(data_in__lt=data_ref) & ( Q(data_out__gt=data_ref) | Q(data_out__isnull=True)) ).order_by('ordine') # NON TOCCARE, funziona
+    # piano = piano.filter(Q(data_out__isnull=False))
+    print (piano)
 
-            other_part.append(ap)
+    # elenca le altre particelle del cdu ( includendo quella corrente ) per poter accedere velocemente
+    # senza ripassare dal dettaglio del cdu
+    other_part=[]
+    altre_particelle = Cataprat.objects.filter(pratica_id=cdu.pratica_id)
+    for other in altre_particelle:
+        ap={}
+        partic = Particella.objects.get(id=other.particella_id)
+        ap['id_particella']=partic.id
+        ap['id_cataprat']= other.id
+        ap['foglio']=partic.foglio
+        ap['mappale']=partic.mappale
+        ap['is_current']= (other.id == id)
 
-        cataprat_ids = [ap['id_cataprat'] for ap in other_part]
-        istruttorie_qs = Istruttoria.objects.filter(cataprat_id__in=cataprat_ids).select_related('destinazione__piano')
+        other_part.append(ap)
 
-        destinazioni_by_cataprat = defaultdict(list)
-        for ist in istruttorie_qs:
-            dest = ist.destinazione
-            dest_piano = dest.piano if dest and dest.piano else None
-            destinazioni_by_cataprat[ist.cataprat_id].append({
-                'description': dest.name if dest else '',
-                'piano': dest_piano.name if dest_piano else '',
-                'ordine': dest_piano.ordine if dest_piano else 0,
-                'parte': ist.parte,
-            })
+    cataprat_ids = [ap['id_cataprat'] for ap in other_part]
+    istruttorie_qs = Istruttoria.objects.filter(cataprat_id__in=cataprat_ids).select_related('destinazione__piano')
 
-        for ap in other_part:
-            dests = destinazioni_by_cataprat.get(ap['id_cataprat'], [])
-            ap['destinazioni'] = sorted(dests, key=lambda i: (i['ordine'], i['description']))
-            parts = []
-            for d in ap['destinazioni']:
-                label = d['description']
-                if d['parte']:
-                    label += ' (in parte)'
-                else:
-                    label += ' (intera)'
-                if d['piano']:
-                    label = d['piano'] + ' - ' + label
-                parts.append(label)
-            ap['destinazioni_str'] = '; '.join(parts)
-            ap['tot'] = len(dests)
+    destinazioni_by_cataprat = defaultdict(list)
+    for ist in istruttorie_qs:
+        dest = ist.destinazione
+        dest_piano = dest.piano if dest and dest.piano else None
+        destinazioni_by_cataprat[ist.cataprat_id].append({
+            'description': dest.name if dest else '',
+            'piano': dest_piano.name if dest_piano else '',
+            'ordine': dest_piano.ordine if dest_piano else 0,
+            'parte': ist.parte,
+        })
 
-        other_part.sort(key=lambda x: (int(x['foglio']) if x['foglio'].isdigit() else x['foglio'], int(x['mappale']) if str(x['mappale']).isdigit() else x['mappale']))
-        print('altre_particelle',altre_particelle)
-        context = {
-            'piano':piano,
-            'istruttoria':istruttoria,
-            'precedenti_istruttoria':precedenti_istruttoria,
-            'precedenti_by_piano':precedenti_by_piano,
-            'cdu':cdu,
-            'cognome':sogg.cognome,
-            'nome':sogg.nome,
-            'particella':particella,
-            'cataprat':id, #l'id della particella in Cataprat
-            'altre_particelle':other_part,
-        }
+    for ap in other_part:
+        dests = destinazioni_by_cataprat.get(ap['id_cataprat'], [])
+        ap['destinazioni'] = sorted(dests, key=lambda i: (i['ordine'], i['description']))
+        parts = []
+        for d in ap['destinazioni']:
+            label = d['description']
+            if d['parte']:
+                label += ' (in parte)'
+            else:
+                label += ' (intera)'
+            if d['piano']:
+                label = d['piano'] + ' - ' + label
+            parts.append(label)
+        ap['destinazioni_str'] = '; '.join(parts)
+        ap['tot'] = len(dests)
+
+    other_part.sort(key=lambda x: (int(x['foglio']) if x['foglio'].isdigit() else x['foglio'], int(x['mappale']) if str(x['mappale']).isdigit() else x['mappale']))
+    print('altre_particelle',altre_particelle)
+    context = {
+        'piano':piano,
+        'istruttoria':istruttoria,
+        'precedenti_istruttoria':precedenti_istruttoria,
+        'precedenti_by_piano':precedenti_by_piano,
+        'cdu':cdu,
+        'cognome':cognome,
+        'nome':nome,
+        'particella':particella,
+        'cataprat':id, #l'id della particella in Cataprat
+        'altre_particelle':other_part,
+    }
     return render(request,'prg/istruttoria_particella_list.html', context)
 
 
@@ -731,11 +713,74 @@ import numpy as np
 from itertools import groupby
 from io import BytesIO
 
+###################################################################################
+#   NUMERAZIONE CDU: assegnata al momento della STAMPA
+###################################################################################
+
+def _progressivo_anno(anno):
+    """Progressivo dei CDU dell'anno (usa il lock per evitare doppia numerazione)."""
+    #   solo gli usi che generano un progressivo (le informative sono escluse)
+    queryset = Cerdesurb.objects.filter(
+        Q(cdu_date__year=anno) & Q(uso__in=['Atto', 'Successione', 'Altro']))
+    with transaction.atomic():
+        #   lock delle righe dell'anno: due stampe concorrenti non possono
+        #   ottenere lo stesso numero
+        numeri = [n for n in queryset.select_for_update()
+                  .values_list('cdu_number', flat=True) if n is not None]
+    return (max(numeri) + 1) if numeri else 1
+
+
+def assegna_numero_cdu(cdu, pratica):
+    """Assegna il numero del CDU al momento della stampa (una sola volta).
+
+    Per le pratiche CDU (tipo 7) il numero e' il progressivo dell'anno
+    desunto dalla data del CDU; per le informative e' il numero di
+    protocollo generale. Se il numero e' gia' stato assegnato non viene
+    modificato: ristampare un documento non ne cambia la numerazione.
+    """
+    if cdu.cdu_number is not None:
+        return cdu.cdu_number
+
+    anno = cdu.cdu_date.year if cdu.cdu_date else datetime.date.today().year
+
+    if pratica.tipo_pratica_id == 7:
+        numero = _progressivo_anno(anno)
+    else:
+        try:
+            numero = int(str(pratica.prot_gen).strip())
+        except (TypeError, ValueError):
+            #   prot_gen non numerativo: fallback sul progressivo dell'anno
+            numero = _progressivo_anno(anno)
+
+    #   salvataggio con ripetizione: il vincolo univoco e' (numero, data) e
+    #   puo' imbattersi in un numero gia' assegnato (es. numero di protocollo
+    #   di un'informatica): in quel caso passa al numero successivo
+    ultimo_errore = None
+    for _tentativo in range(20):
+        try:
+            with transaction.atomic():
+                cdu.cdu_number = numero
+                cdu.save(update_fields=['cdu_number'])
+            print('numero assegnato alla stampa', numero)
+            return numero
+        except IntegrityError as errore:
+            ultimo_errore = errore
+            numero += 1
+    raise ultimo_errore
+
+
 def CreateDoc(request,id):
     cdu = Cerdesurb.objects.get(id=id) # cdu da produrre
     print(cdu)
     pratica = Pratica.objects.get(id=cdu.pratica_id)
-    log_action(request, 'GENERATO DOCUMENTO', f'CDU {cdu.id}', {'pratica_id': pratica.id, 'cdu_number': cdu.cdu_number})
+    #   verifica preventiva: senza richiedente il documento non si puo'
+    #   produrre, quindi il numero NON viene ancora assegnato (altrimenti
+    #   si brucerebbe un numero del progressivo per un documento non fatto)
+    if not Anaprat.objects.filter(pratica_id=cdu.pratica_id).exists():
+        raise Http404("Nessun richiedente associato a questa pratica.")
+    #   LA NUMERAZIONE E' POSPOSTA AL MOMENTO DELLA STAMPA
+    numero_cdu = assegna_numero_cdu(cdu, pratica)
+    log_action(request, 'GENERATO DOCUMENTO', f'CDU {cdu.id}', {'pratica_id': pratica.id, 'cdu_number': numero_cdu})
     today = datetime.date.today()
     current_year = today.year
     current_month = today.month
@@ -1198,22 +1243,30 @@ def CreateDoc(request,id):
         p09 = document.add_paragraph()
         p09.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
         print(cdu.uso)
-        if cdu.uso != 'Successione' and cdu.uso != 'Informativa':
+        if cdu.bollo_necessario:
             marche = Marca.objects.filter(cdu_id=cdu.id).last()
-            if marche is not None :
-                if marche.data_iuv:
+            if marche is not None and marche.data_iuv:
                     p09.add_run(
                         'Imposta di bollo assolta in modo virtuale ai sensi dell\'art. 15 del D.P.R. 642 del 26/10/1972,\
 come da autorizzazione n. 10023822 del 13/07/2021 dell\' Agenzia delle Entrate per il Comune di Carrara sul servizio PagoPa Bollo Virtuale I.U.V. ' + str(marche.iuv) + ' del ' + str("%s" % marche.data_iuv.strftime('%d/%m/%Y')),
                         style='SottoHeaderStyle'
                     ).italic = True
-                else :
+            elif marche is not None and marche.marca and marche.data_marca:
                     p09.add_run(
                         'Bollo assolto con marca n. ' + str(marche.marca) + ' del ' + str("%s" % marche.data_marca.strftime('%d/%m/%Y')),
                         style='SottoHeaderStyle'
                     ).italic = True
             else:
-                    p09.add_run('NON HAI INSERITO LE MARCHE DA BOLLO....SOMARO!', style='SottoHeaderStyle')
+                    #   marca da bollo necessaria ma non presente: AVVISO
+                    p09.add_run(
+                        'AVVISO: marca da bollo non inserita - bollo dovuto non ancora assolto.',
+                        style='SottoHeaderStyle'
+                    ).italic = True
+                    messages.warning(
+                        request,
+                        'Manca la marca da bollo: e\' necessaria per il CDU n. %s del %s.'
+                        % (str(numero_cdu), cdu.cdu_date.strftime('%d/%m/%Y') if cdu.cdu_date else '-')
+                    )
         else:
             p09.add_run('Esente bollo come da tabella “B” del  D.P.R. 26.10.1972 n. 642', style='SottoHeaderStyle').italic=True
 

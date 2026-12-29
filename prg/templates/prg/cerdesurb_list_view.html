@@ -32,7 +32,11 @@
           <th scope="row">{{ c.id }}</th>
          
           <td style="font-size:1.1em">
+            {% if c.cdu_number %}
             {{ c.cdu_number }}
+            {% else %}
+            <span class="text-muted font-italic">da assegnare alla stampa</span>
+            {% endif %}
           </td>
           
           <td>{{ c.cdu_date| date:"d/m/Y"  }}</td>

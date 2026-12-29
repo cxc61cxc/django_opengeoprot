@@ -244,9 +244,9 @@
                 {% if p.pratiche_cdu and p.stato == 'c' %}
                 <p class="text-left text-primary small">
                     {% if p.pratiche_cdu.uso == 'Informativa' %}
-                        info {{ p.pratiche_cdu.cdu_number }}/{{ p.pratiche_cdu.cdu_date | date:"Y"}}
+                        {% if p.pratiche_cdu.cdu_number %}info {{ p.pratiche_cdu.cdu_number }}/{{ p.pratiche_cdu.cdu_date | date:"Y"}}{% else %}info da assegnare alla stampa{% endif %}
                     {% else %}
-                        cdu {{ p.pratiche_cdu.cdu_number }}/{{ p.pratiche_cdu.cdu_date | date:"Y"}}
+                        {% if p.pratiche_cdu.cdu_number %}cdu {{ p.pratiche_cdu.cdu_number }}/{{ p.pratiche_cdu.cdu_date | date:"Y"}}{% else %}cdu da assegnare alla stampa{% endif %}
                     {% endif %}
                 </p>
                 {% endif %}

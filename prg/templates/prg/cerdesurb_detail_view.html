@@ -17,6 +17,20 @@
     </div>  
       
 </div>
+
+{% if bollo_mancante %}
+<!-- avviso: marca da bollo necessaria ma non inserita -->
+<div class="alert alert-warning alert-dismissible fade show" role="alert" id="avviso-bollo">
+    <i class="bi bi-exclamation-triangle-fill mr-1"></i>
+    <b>Marca da bollo non inserita:</b> è necessaria per la stampa di questo
+    {% if cdu.pratica.tipo_pratica_id == 7 %}CDU{% else %}documento{% endif %}.
+    Registrala prima di procedere con la stampa.
+    <a class="alert-link" href="{% url 'prg:marca_create' id=cdu.id %}">Aggiungi marca da bollo</a>
+    <button type="button" class="close" data-dismiss="alert" aria-label="Chiudi">
+        <span aria-hidden="true">&times;</span>
+    </button>
+</div>
+{% endif %}
   
 <div class="container-fluid p-2 my-2 border" style="font-size:0.9em;">
     
@@ -69,7 +83,12 @@
         
         <div class="form-group col-md-2 mb-0" >
             <h6>
+            {% if cdu.cdu_number %}
             CDU : {{ cdu.cdu_number }} del <span class="h6">{{ cdu.cdu_date | date:"d/m/Y" }}</span>
+            {% else %}
+            CDU : <span class="text-muted font-italic">numero da assegnare alla stampa</span>
+            del <span class="h6">{{ cdu.cdu_date | date:"d/m/Y" }}</span>
+            {% endif %}
             </h6>
         </div>
         <div class="form-group col-md-2 mb-0 " >

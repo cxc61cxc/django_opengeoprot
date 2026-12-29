@@ -2026,7 +2026,7 @@ def riepilogo_cdu_pdf(request):
         ubicazione = r['ubicazione'] or '-'
         civico = r['civico'] or '-'
         data_rows.append([
-            Paragraph(str(cdu.cdu_number) if cdu else "-", cell_style),
+            Paragraph(str(cdu.cdu_number) if cdu and cdu.cdu_number is not None else "-", cell_style),
             Paragraph(cdu.cdu_date.strftime('%d/%m/%Y') if cdu and cdu.cdu_date else "-", cell_style),
             Paragraph(f"<b>{r['pratica'].prot_gen}</b>", cell_style),
             Paragraph(r['pratica'].data_prot_gen.strftime('%d/%m/%Y'), cell_style),
@@ -2252,7 +2252,7 @@ def _riepilogo_cdu_context(request):
     # Ordina per anno e numero CDU decrescente (None in fondo)
     righe.sort(key=lambda r: (
         r['pratica'].data_prot_gen.year if r['pratica'].data_prot_gen else -1,
-        r['cdu'].cdu_number if r['cdu'] else -1,
+        r['cdu'].cdu_number if r['cdu'] and r['cdu'].cdu_number is not None else -1,
     ), reverse=True)
 
     return {

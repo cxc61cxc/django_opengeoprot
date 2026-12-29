@@ -72,8 +72,9 @@ class Cerdesurb(models.Model):
 #   richiama la pratica protocollata ( la richiesta di CDU )
     pratica = models.OneToOneField('protocollo.Pratica', on_delete=models.CASCADE, null=True, related_name='pratiche_cdu')
 
-#   numerazione del cdu
-    cdu_number = models.PositiveBigIntegerField()
+#   numerazione del cdu: il numero NON viene assegnato alla creazione del
+#   record ma al momento della stampa del documento (vedi views.CreateDoc)
+    cdu_number = models.PositiveBigIntegerField("Numero CDU", null=True, blank=True)
     cdu_date = models.DateField()
 
 #   utilizzo del cdu
@@ -106,10 +107,35 @@ class Cerdesurb(models.Model):
         ordering = ['cdu_date','cdu_number']
 
     def __str__(self):
-        return str(self.cdu_number) +'-'+str(self.cdu_date.year)
+        #   il numero puo' essere ancora da assegnare (assegnato alla stampa)
+        numero = str(self.cdu_number) if self.cdu_number is not None else 'da assegnare'
+        return numero + '-' + str(self.cdu_date.year)
 
     def get_absolute_url(self):       # ---> new function
         return reverse('cerdesurb_detail_url', args=[str(self.id)])
+
+#   USI per i quali il bollo NON e' dovuto (D.P.R. 26.10.1972 n. 642, tab. B)
+    usi_esenti_bollo = ('Successione', 'Informativa')
+
+    @property
+    def bollo_necessario(self):
+        """True se per questo CDU e' dovuto il bollo (marca o IUV)."""
+        return self.uso not in self.usi_esenti_bollo
+
+    @property
+    def bollo_assolto(self):
+        """True se e' registrata almeno una marca/IUV utilizzabile."""
+        if not self.bollo_necessario:
+            return True
+        for m in self.marche.all():
+            if (m.iuv and m.data_iuv) or (m.marca and m.data_marca):
+                return True
+        return False
+
+    @property
+    def bollo_mancante(self):
+        """True se il bollo e' necessario ma non risulta ancora assolto."""
+        return self.bollo_necessario and not self.bollo_assolto
 
 
 

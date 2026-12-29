@@ -10,10 +10,10 @@
     <div class="form-group col-md-11 mb-0" >
         {% if pratica.tipo_pratica_id == 7 %}
         <h5>Crea Certificato</h5>
-        <p class="h6">Il numero proposto per il NUOVO cdu è <b>{{cdu_proposto}}</b></p>
+        <p class="h6">Il numero del CDU verrà assegnato al momento della <b>stampa</b> del documento.</p>
         {% else %}
         <h5>Crea Informativa</h5>
-        <p class="h6">Il numero proposto per l'informativa è <b>{{pratica.prot_gen}}</b></p>
+        <p class="h6">Il numero dell'informativa verrà assegnato al momento della <b>stampa</b> del documento.</p>
 
         {% endif %}
     </div>  
@@ -32,11 +32,10 @@
                 <div class="form-row">
                     <div class="form-group col-md-3 mb-0" >
                         <label>NUMERO cdu/informativa</label>
-                        {% if pratica.tipo_pratica_id == 7 %}
-                            <input class="form-control" type="number" name="cdu_number" value={{ cdu_proposto }}>
-                        {% else %}
-                            <input class="form-control" type="number" name="cdu_number" value={{ pratica.prot_gen}}>
-                        {% endif %}
+                        {# la numerazione e' posposta alla stampa: nessun campo numero #}
+                        <p class="form-control-plaintext text-muted small">
+                            assegnato alla stampa del documento
+                        </p>
                     </div>         
                     
                         

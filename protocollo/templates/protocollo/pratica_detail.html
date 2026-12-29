@@ -25,7 +25,7 @@
                               <b style="color: blue;">{{ pratica.tipo_pratica | upper }} {% if tot_stessa_matricola > 0 %}({{ tot_stessa_matricola }}){% endif %} </b>
                               <small>
                               {% for c in cdu %}
-                                {{ c.cdu_number }} - {{ c.cdu_date | date:"Y"}}
+                                {% if c.cdu_number %}{{ c.cdu_number }} - {{ c.cdu_date | date:"Y"}}{% else %}CDU da assegnare alla stampa{% endif %}
                               {% endfor %}
                               </small>
                         </p>

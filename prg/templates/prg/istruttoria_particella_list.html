@@ -77,7 +77,11 @@
                     <p class="card-title" style="font-weight: lighter;">Aggiungi destinazione </p>
                     
                     <p class="card-text">
-                        CDU n° <span style="font-size:1.7em;">{{ cdu.cdu_number | upper}}</span> del <span style="font-size:1.7em;">{{ cdu.cdu_date | date:"d/m/Y" }}</span> 
+                        {% if cdu.cdu_number %}
+                        CDU n° <span style="font-size:1.7em;">{{ cdu.cdu_number }}</span> del <span style="font-size:1.7em;">{{ cdu.cdu_date | date:"d/m/Y" }}</span>
+                        {% else %}
+                        CDU <span class="text-muted font-italic">da assegnare alla stampa</span> del <span style="font-size:1.7em;">{{ cdu.cdu_date | date:"d/m/Y" }}</span>
+                        {% endif %}
                     </p>
                     <p class="card-text">
                         
@@ -105,7 +109,7 @@
             
         </div>
         <!-- terza colonna con destinazioni assegnate -->
-        <div class="col-sm-4">
+        {% if precedenti_by_piano %}<div class="col-sm-4">{% else %}<div class="col-sm-8">{% endif %}
         <div class="card">
             <div class="card-body">
                 <h5 class="card-title"> 
@@ -178,6 +182,7 @@
         </div>
     
         <!-- quarta colonna -->
+        {% if precedenti_by_piano %}
         <div class="col-sm-4">
             <div class="card">
                 <div class="card-body">
@@ -210,6 +215,7 @@
                 </div>
             </div>
         </div>
+        {% endif %}
     
 </div>
 {% endblock %}

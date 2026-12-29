@@ -87,7 +87,7 @@
           <tbody>
             {% for riga in righe %}
             <tr>
-              <td>{% if riga.cdu %}<b>{{ riga.cdu.cdu_number }}</b>{% else %}<span class="text-muted">-</span>{% endif %}</td>
+              <td>{% if riga.cdu and riga.cdu.cdu_number %}<b>{{ riga.cdu.cdu_number }}</b>{% else %}<span class="text-muted">da assegnare</span>{% endif %}</td>
               <td>{% if riga.cdu and riga.cdu.cdu_date %}{{ riga.cdu.cdu_date|date:"d/m/Y" }}{% else %}<span class="text-muted">-</span>{% endif %}</td>
               <td><b>{{ riga.pratica.prot_gen }}</b></td>
               <td>{{ riga.pratica.data_prot_gen|date:"d/m/Y" }}</td>

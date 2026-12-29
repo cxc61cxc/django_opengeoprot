@@ -104,8 +104,8 @@
             
             
         </div>
-    <!-- terza colonna con destinazioni assegnate -->
-    <div class="col-sm-8">
+        <!-- terza colonna con destinazioni assegnate -->
+        <div class="col-sm-4">
         <div class="card">
             <div class="card-body">
                 <h5 class="card-title"> 
@@ -175,57 +175,41 @@
                     {% endif %}
                 <!-- </p> -->
                 {% comment %} <a href="#" class="btn btn-primary">Go somewhere</a> {% endcomment %}
-            </div>
-        </div>    
-    </div>    
+        </div>
+    
         <!-- quarta colonna -->
-            <div class="col-sm-1">
-                <!--
-                <div class="card">
-                    <div class="card-body">
-                        <h5 class="card-title">Special title treatment</h5>
-                        <p class="card-text">With supporting text below as a natural lead-in to additional content.</p>
-                        {% comment %} <a href="#" class="btn btn-primary">Go somewhere</a> {% endcomment %}
-                    </div>
-                </div> 
-                -->
+        <div class="col-sm-4">
+            <div class="card">
+                <div class="card-body">
+                    <h6 class="card-title">Precedenti istruitorie (foglio/mappale)</h6>
+                    <form method="post" action="">{% csrf_token %}
+                    {% for piano, items in precedenti_by_piano.items %}
+                        <div class="mb-2">
+                            <label><input type="checkbox" class="precedenti-section" data-section="{{ piano }}"> {{ piano }}</label>
+                            <ul class="list-unstyled ml-3">
+                            {% for p in items %}
+                                <li><label><input type="checkbox" name="precedenti" value="{{ p.id }}" class="precedenti-item" data-section="{{ piano }}"> {{ p.destinazione.description }} {% if p.parte %}(in parte){% else %}(intera){% endif %}</label></li>
+                            {% endfor %}
+                            </ul>
+                        </div>
+                    {% empty %}
+                        <p>Nessun precedente.</p>
+                    {% endfor %}
+                    <button class="btn btn-success btn-sm" type="submit">Aggiungi destinazioni</button>
+                    <script>
+                    document.querySelectorAll('.precedenti-section').forEach(function(sec){
+                      sec.addEventListener('change', function(){
+                        var section = this.dataset.section;
+                        document.querySelectorAll('.precedenti-item[data-section="'+section+'"]').forEach(function(it){
+                          it.checked = sec.checked;
+                        });
+                      });
+                    });
+                    </script>
+                    </form>
+                </div>
             </div>
-    </div>
+        </div>
+    
 </div>
-      
-
-  
-
-
-
-
-
-<form method="post" action="">{% csrf_token %}
-<div class="container-fluid p-2 my-2 border" style="font-size:0.9em;">
-  <h6>Precedenti istruitorie (foglio/mappale)</h6>
-  {% for piano, items in precedenti_by_piano.items %}
-    <div class="mb-2">
-      <label><input type="checkbox" class="precedenti-section" data-section="{{ piano }}"> {{ piano }}</label>
-      <ul class="list-unstyled ml-3">
-      {% for p in items %}
-        <li><label><input type="checkbox" name="precedenti" value="{{ p.id }}" class="precedenti-item" data-section="{{ piano }}"> {{ p.destinazione.description }} {% if p.parte %}(in parte){% else %}(intera){% endif %}</label></li>
-      {% endfor %}
-      </ul>
-    </div>
-  {% empty %}
-    <p>Nessun precedente.</p>
-  {% endfor %}
-</div>
-<script>
-document.querySelectorAll('.precedenti-section').forEach(function(sec){
-  sec.addEventListener('change', function(){
-    var section = this.dataset.section;
-    document.querySelectorAll('.precedenti-item[data-section="'+section+'"]').forEach(function(it){
-      it.checked = sec.checked;
-    });
-  });
-});
-</script>
-<button class="btn btn-success btn-sm" type="submit">Aggiungi destinazioni</button>
-</form>
 {% endblock %}

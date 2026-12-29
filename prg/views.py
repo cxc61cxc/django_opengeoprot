@@ -544,7 +544,12 @@ def IstruttoriaDetailView(request,id):
         for pid in selected:
             try:
                 prev = Istruttoria.objects.get(id=pid)
-                Istruttoria.objects.get_or_create(cataprat_id=id, destinazione=prev.destinazione, defaults={'parte': prev.parte})
+                obj, created = Istruttoria.objects.get_or_create(
+                    cataprat_id=id, destinazione=prev.destinazione
+                )
+                if not created:
+                    obj.parte = prev.parte
+                    obj.save(update_fields=['parte'])
             except Istruttoria.DoesNotExist:
                 pass
         return redirect('prg:istruttoria_detail_url', id)

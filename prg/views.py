@@ -567,10 +567,18 @@ def IstruttoriaDetailView(request,id):
     mappale = Cataprat.objects.get(id=id)
     particella = Particella.objects.get(id=mappale.particella_id)
     # precedenti istruitorie sulla stessa particella (foglio e mappale) in altre pratiche
+    #   FILTRO PER DATA DI RILASCIO: si propongono solo i CDU (e le loro
+    #   istruttorie) RILASCIATI prima della data di riferimento corrente.
+    #   Esempio: con data di riferimento 12/10/2014 vengono mostrate
+    #   esclusivamente le istruttorie dei CDU rilasciati prima del 12/10/2014.
     precedenti_istruttoria = Istruttoria.objects.filter(
         cataprat__particella__foglio=particella.foglio,
         cataprat__particella__mappale=particella.mappale,
     ).exclude(cataprat_id=id).select_related('cataprat', 'destinazione', 'destinazione__piano')
+    if data_ref:
+        precedenti_istruttoria = precedenti_istruttoria.filter(
+            cataprat__pratica__pratiche_cdu__cdu_date__lt=data_ref
+        )
     # raggruppa per piano
     current_dest_ids = set(Istruttoria.objects.filter(cataprat_id=id).values_list('destinazione_id', flat=True))
     precedenti_istruttoria = [p for p in precedenti_istruttoria if p.destinazione_id not in current_dest_ids]
